@@ -1,0 +1,82 @@
+# Log de partidos
+
+Web local para ver el log de partidos que llevas en la hoja de Google **Log_Partidos**: listado con filtros y paginación, ficha de cada partido con cara a cara y últimos partidos de cada equipo, y una página para subir escudos de equipos y competiciones.
+
+Hecha con **Laravel 13 + Inertia 3 + React 19** (Vite 8, SQLite, CSS propio sin Tailwind).
+
+## Puesta en marcha con Laragon
+
+Necesitas PHP 8.3 o superior (Laragon: menú PHP → versión) y Node 20 o superior.
+
+```bash
+git clone https://github.com/danielgalc/log_matches.git log-partidos
+cd log-partidos
+composer run setup
+```
+
+`composer run setup` hace todo de una vez: instala dependencias de PHP y de Node, crea el `.env`, la clave, la base de datos SQLite, ejecuta las migraciones, **carga una copia del log con los 38 partidos de hoy** (así ves datos sin conectar nada), enlaza `storage` y compila el frontend.
+
+Abre `http://log-partidos.test` (Laragon crea el dominio solo si la carpeta está en `www`). Si no, `php artisan serve` y entra en `http://127.0.0.1:8000`.
+
+Para trabajar en el frontend con recarga en caliente: `npm run dev` en otra terminal.
+
+## Conectar con Google Sheets
+
+Mientras no lo conectes, la web usa la copia incluida. Para que lea tu hoja de verdad:
+
+1. Entra en [console.cloud.google.com](https://console.cloud.google.com), crea un proyecto (por ejemplo «log-partidos») y activa la **Google Sheets API** (APIs y servicios → Biblioteca).
+2. APIs y servicios → Credenciales → Crear credenciales → **Cuenta de servicio**. Ponle un nombre y termina sin darle roles.
+3. Entra en la cuenta de servicio → pestaña Claves → Agregar clave → JSON. Se descarga un archivo.
+4. Guárdalo en el proyecto como `storage/app/private/google/cuenta-servicio.json` (esa carpeta está en el `.gitignore`, no se sube a GitHub).
+5. Abre la hoja Log_Partidos → Compartir → pega el correo de la cuenta de servicio (`algo@tu-proyecto.iam.gserviceaccount.com`, está dentro del JSON como `client_email`) con permiso de **Lector**.
+6. Pulsa **Actualizar desde la hoja** en la web, o ejecuta `php artisan partidos:sincronizar`.
+
+Para que se actualice sola cada 15 minutos, deja abierta una terminal con `php artisan schedule:work`.
+
+Comandos útiles:
+
+| Comando | Qué hace |
+|---|---|
+| `php artisan partidos:sincronizar` | Lee Masculino y Femenino de la hoja y reemplaza los partidos locales |
+| `php artisan partidos:importar-copia` | Vuelve a cargar la copia de `database/data/copia-log.json` |
+| `php artisan migrate:fresh --seed` | Borra la base de datos y la crea de nuevo con la copia |
+
+## Escudos
+
+En la página **Escudos** sale cada equipo y competición del log. Sube el escudo (PNG, SVG, JPG o WebP, hasta 2 MB) y aparece en toda la web. Se guardan en `storage/app/public/escudos` y se emparejan por nombre: «Xerez CD» y «xerez cd» son el mismo. Si en la hoja cambias el nombre de un equipo, tendrás que volver a subirlo.
+
+Sin escudo, se dibuja uno provisional con las iniciales y un color fijo por nombre.
+
+## Cómo funciona (Inertia, paso a paso)
+
+Inertia es el pegamento entre Laravel y React: no hay API REST ni rutas de React. Laravel sigue decidiendo qué página se muestra; React solo la pinta.
+
+1. Entras en `/?comp[]=Copa del Rey&page=2`. La ruta de `routes/web.php` llama a `PartidoController@index`.
+2. El controlador filtra (`Partido::filtrar()`, un *scope* del modelo), pagina (`paginate(15)->withQueryString()`) y termina con `Inertia::render('Partidos/Index', [...props])`.
+3. En la primera visita Laravel devuelve el HTML de `resources/views/app.blade.php`, con las props en JSON dentro. `resources/js/app.jsx` busca `resources/js/Pages/Partidos/Index.jsx` y lo monta con esas props.
+4. Cuando cambias un filtro, React llama a `router.get('/', filtros)`. Inertia hace la petición por XHR, Laravel responde **solo con el JSON** de las props nuevas y React vuelve a pintar sin recargar la página. La URL se actualiza, así que puedes guardar un filtro en favoritos y el botón «atrás» funciona.
+5. Lo que necesitan todas las páginas (avisos, fecha de la última sincronización) lo comparte `app/Http/Middleware/HandleInertiaRequests.php` en `share()`.
+
+Dónde está cada cosa:
+
+```
+app/
+  Http/Controllers/        PartidoController (listado y ficha), EscudoController, SincronizacionController
+  Http/Middleware/         HandleInertiaRequests (datos compartidos)
+  Models/                  Partido, Escudo, Sincronizacion
+  Services/GoogleSheets/   ClienteGoogleSheets: JWT firmado con la cuenta de servicio, sin librerías
+  Services/Partidos/       FilaHoja (columna de la hoja → campo) y Sincronizador
+  Support/PartidoVista.php Qué campos de cada partido viajan a React
+database/data/             Copia del log para el primer arranque
+resources/js/
+  Pages/                   Una página de React por cada Inertia::render()
+  Layouts/AppLayout.jsx    Cabecera, avisos y pie comunes
+  Components/              Escudo, Marcador, FilaPartido, Paginacion, iconos...
+resources/css/app.css      Todos los estilos y la paleta
+```
+
+La hoja es la fuente de verdad: la base de datos local es una caché que se rehace entera en cada sincronización. Los apuntes los sigues haciendo en la hoja.
+
+## Diseño
+
+Las decisiones de diseño, las referencias (webs de resultados) y la lista de cosas que se han evitado para que no parezca hecha por IA están en [DESIGN.md](DESIGN.md).
