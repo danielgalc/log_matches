@@ -1,14 +1,21 @@
+import { useState } from 'react';
 import { iniciales, tono } from '../lib/formato';
 
 /**
  * Escudo de un equipo. Si todavía no has subido el suyo, dibuja un escudo
  * provisional con sus iniciales y un color fijo calculado a partir del nombre.
+ *
+ * `referrerPolicy="no-referrer"` hace que el navegador no diga desde qué web
+ * pides la imagen: algunas webs bloquean sus escudos si se enlazan desde fuera.
  */
 export default function Escudo({ nombre, url, tam = 32 }) {
-    if (url) {
+    // Si el enlace de internet falla (imagen borrada, web que bloquea), volvemos al provisional.
+    const [fallo, setFallo] = useState(null);
+
+    if (url && fallo !== url) {
         return (
             <span className="escudo" style={{ width: tam, height: tam }}>
-                <img src={url} alt="" loading="lazy" />
+                <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFallo(url)} />
             </span>
         );
     }

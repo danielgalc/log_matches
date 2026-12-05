@@ -20,10 +20,22 @@ class Escudo extends Model
         return Str::slug($nombre);
     }
 
-    public function url(): string
+    /**
+     * Dónde está la imagen: primero el archivo subido, si no el enlace de la hoja.
+     */
+    public function url(): ?string
     {
-        // Ruta relativa: funciona igual con log-partidos.test que con `php artisan serve`.
-        return '/storage/'.$this->ruta.'?v='.$this->updated_at?->timestamp;
+        if ($this->ruta) {
+            // Ruta relativa: funciona igual con log-partidos.test que con `php artisan serve`.
+            return '/storage/'.$this->ruta.'?v='.$this->updated_at?->timestamp;
+        }
+
+        return $this->url_externa ?: null;
+    }
+
+    public function origen(): ?string
+    {
+        return $this->ruta ? 'subido' : ($this->url_externa ? 'hoja' : null);
     }
 
     /**
@@ -35,6 +47,7 @@ class Escudo extends Model
     {
         return static::all()
             ->mapWithKeys(fn (Escudo $e) => ["{$e->tipo}:{$e->slug}" => $e->url()])
+            ->filter()
             ->all();
     }
 }

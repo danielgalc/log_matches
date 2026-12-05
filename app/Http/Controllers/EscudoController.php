@@ -30,6 +30,7 @@ class EscudoController extends Controller
                 'nombre' => $nombre,
                 'veces' => $veces,
                 'escudo' => $de(Escudo::EQUIPO, $nombre)?->url(),
+                'origen' => $de(Escudo::EQUIPO, $nombre)?->origen(),
                 'escudoId' => $de(Escudo::EQUIPO, $nombre)?->id,
             ])
             ->values();
@@ -44,6 +45,7 @@ class EscudoController extends Controller
                 'veces' => (int) $c->veces,
                 'abreviatura' => PartidoVista::abreviatura($c->nombre),
                 'escudo' => $de(Escudo::COMPETICION, $c->nombre)?->url(),
+                'origen' => $de(Escudo::COMPETICION, $c->nombre)?->origen(),
                 'escudoId' => $de(Escudo::COMPETICION, $c->nombre)?->id,
             ]);
 
@@ -74,7 +76,7 @@ class EscudoController extends Controller
             'public',
         );
 
-        if ($anterior && $anterior->ruta !== $ruta) {
+        if ($anterior?->ruta && $anterior->ruta !== $ruta) {
             Storage::disk('public')->delete($anterior->ruta);
         }
 
@@ -86,9 +88,21 @@ class EscudoController extends Controller
         return back()->with('ok', "Escudo de {$datos['nombre']} guardado.");
     }
 
+    /**
+     * Quita el archivo subido. Si el equipo tiene enlace en la hoja, vuelve a usar ese.
+     */
     public function destroy(Escudo $escudo): RedirectResponse
     {
-        Storage::disk('public')->delete($escudo->ruta);
+        if ($escudo->ruta) {
+            Storage::disk('public')->delete($escudo->ruta);
+        }
+
+        if ($escudo->url_externa) {
+            $escudo->update(['ruta' => null]);
+
+            return back()->with('ok', "Archivo quitado. {$escudo->nombre} vuelve a usar el enlace de la hoja.");
+        }
+
         $escudo->delete();
 
         return back()->with('ok', "Escudo de {$escudo->nombre} quitado.");

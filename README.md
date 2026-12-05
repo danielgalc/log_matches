@@ -29,7 +29,7 @@ Mientras no lo conectes, la web usa la copia incluida. Para que lea tu hoja de v
 3. Entra en la cuenta de servicio → pestaña Claves → Agregar clave → JSON. Se descarga un archivo.
 4. Guárdalo en el proyecto como `storage/app/private/google/cuenta-servicio.json` (esa carpeta está en el `.gitignore`, no se sube a GitHub).
 5. Abre la hoja Log_Partidos → Compartir → pega el correo de la cuenta de servicio (`algo@tu-proyecto.iam.gserviceaccount.com`, está dentro del JSON como `client_email`) con permiso de **Lector**.
-6. Pulsa **Actualizar desde la hoja** en la web, o ejecuta `php artisan partidos:sincronizar`.
+6. Pulsa **Actualizar desde la hoja** en la web, o ejecuta `php artisan partidos:sincronizar`. Lee Masculino, Femenino y la pestaña Escudos.
 
 Para que se actualice sola cada 15 minutos, deja abierta una terminal con `php artisan schedule:work`.
 
@@ -43,9 +43,14 @@ Comandos útiles:
 
 ## Escudos
 
-En la página **Escudos** sale cada equipo y competición del log. Sube el escudo (PNG, SVG, JPG o WebP, hasta 2 MB) y aparece en toda la web. Se guardan en `storage/app/public/escudos` y se emparejan por nombre: «Xerez CD» y «xerez cd» son el mismo. Si en la hoja cambias el nombre de un equipo, tendrás que volver a subirlo.
+Hay dos formas de ponerlos, y se pueden mezclar:
 
-Sin escudo, se dibuja uno provisional con las iniciales y un color fijo por nombre.
+1. **Enlaces en la hoja (recomendado).** En Log_Partidos hay una pestaña **Escudos** con tres columnas: Tipo (Equipo o Competición), Nombre y URL del escudo. Ya vienen los 44 equipos y las 10 competiciones del log; solo hay que pegar el enlace de cada imagen. La columna Vista enseña el escudo en la propia hoja, así ves al momento si el enlace funciona. Al sincronizar, la web lee esa pestaña.
+2. **Archivo subido** desde la página Escudos de la web (PNG, SVG, JPG o WebP, hasta 2 MB). Se guarda en `storage/app/public/escudos`. Si un equipo tiene archivo y enlace, manda el archivo.
+
+El nombre tiene que coincidir con el del log (no importan mayúsculas ni tildes: «Xerez CD» y «xerez cd» son el mismo). Si un enlace deja de funcionar, la web muestra el escudo provisional con las iniciales en vez de una imagen rota.
+
+Para sacar el enlace: abre la imagen del escudo en el navegador (clic derecho → «Abrir imagen en una pestaña nueva») y copia la dirección. Suelen ir bien Wikipedia y Wikimedia Commons (muchos en SVG) para clubes y competiciones conocidos, y las webs de resultados para los equipos regionales. Es mejor un enlace que termine en `.png`, `.svg` o `.webp` que el de una página.
 
 ## Cómo funciona (Inertia, paso a paso)
 

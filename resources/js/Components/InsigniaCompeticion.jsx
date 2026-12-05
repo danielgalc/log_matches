@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { tono } from '../lib/formato';
 
 /**
  * Logo de la competición, o una insignia cuadrada con su abreviatura (2ªF, Copa, PL...).
  */
 export default function InsigniaCompeticion({ nombre, abreviatura, url, tam = 30 }) {
-    if (url) {
+    const [fallo, setFallo] = useState(null);
+
+    if (url && fallo !== url) {
         return (
             <span className="escudo" style={{ width: tam, height: tam }}>
-                <img src={url} alt="" loading="lazy" />
+                <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFallo(url)} />
             </span>
         );
     }

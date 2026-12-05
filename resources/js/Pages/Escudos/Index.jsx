@@ -4,6 +4,8 @@ import Escudo from '../../Components/Escudo';
 import InsigniaCompeticion from '../../Components/InsigniaCompeticion';
 import { plural } from '../../lib/formato';
 
+const HOJA_ESCUDOS = 'https://docs.google.com/spreadsheets/d/1syc91MUW1sihhmO2XpK5tYOBxXSjqN3xpq54SFkZtLg/edit#gid=777000001';
+
 /**
  * Subida de escudos. Props de EscudoController@index.
  *
@@ -35,7 +37,11 @@ export default function Index({ equipos, competiciones }) {
             <div className="envoltorio escudos">
                 <h1>Escudos</h1>
                 <p className="escudos-intro">
-                    Sube el escudo de cada equipo y el logo de cada competición en PNG, SVG, JPG o WebP (hasta 2 MB). Se usan en toda la web. Mientras un equipo no tenga el suyo, se muestra un escudo provisional con sus iniciales.
+                    Hay dos formas de poner un escudo. La más cómoda es pegar el enlace de la imagen en la pestaña{' '}
+                    <a href={HOJA_ESCUDOS} target="_blank" rel="noreferrer">
+                        Escudos
+                    </a>{' '}
+                    de tu hoja y pulsar «Actualizar desde la hoja». La otra es subir aquí el archivo (PNG, SVG, JPG o WebP, hasta 2 MB); si un equipo tiene las dos, manda el archivo. Sin ninguna, se muestra un escudo provisional con sus iniciales.
                 </p>
                 {errors?.archivo && (
                     <p className="error" role="alert">
@@ -97,7 +103,11 @@ function FilaEscudo({ tipo, elemento, vista, ocupado, onSubir, onQuitar }) {
             {vista}
             <span className="fila-escudo-nombre">
                 {elemento.nombre}
-                <small>{plural(elemento.veces, 'partido', 'partidos')}</small>
+                <small>
+                    {plural(elemento.veces, 'partido', 'partidos')}
+                    {elemento.origen === 'hoja' && ', escudo enlazado desde la hoja'}
+                    {elemento.origen === 'subido' && ', archivo subido'}
+                </small>
             </span>
             <input
                 id={id}
@@ -110,11 +120,11 @@ function FilaEscudo({ tipo, elemento, vista, ocupado, onSubir, onQuitar }) {
                 }}
             />
             <label htmlFor={id} className="boton boton-borde boton-peque">
-                {ocupado ? 'Subiendo…' : elemento.escudo ? 'Cambiar' : 'Subir escudo'}
+                {ocupado ? 'Subiendo…' : elemento.origen === 'subido' ? 'Cambiar archivo' : 'Subir archivo'}
             </label>
-            {elemento.escudoId && (
+            {elemento.origen === 'subido' && (
                 <button type="button" className="enlace enlace-peligro" onClick={() => onQuitar(elemento.escudoId)}>
-                    Quitar
+                    Quitar archivo
                 </button>
             )}
         </li>

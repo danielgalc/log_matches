@@ -43,6 +43,8 @@ return [
             'masculino' => env('GOOGLE_SHEETS_HOJA_MASCULINO', 'Masculino'),
             'femenino' => env('GOOGLE_SHEETS_HOJA_FEMENINO', 'Femenino'),
         ],
+        // Pestaña con los enlaces a los escudos: Tipo | Nombre | URL del escudo
+        'hoja_escudos' => env('GOOGLE_SHEETS_HOJA_ESCUDOS', 'Escudos'),
     ],
 
 ];
