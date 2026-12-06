@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Escudo;
 use App\Models\Partido;
+use App\Support\DescargaImagen;
 use App\Support\PartidoVista;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class EscudoController extends Controller
 {
@@ -55,27 +57,46 @@ class EscudoController extends Controller
         ]);
     }
 
+    /**
+     * Guarda un escudo a partir de un archivo subido o de un enlace pegado.
+     *
+     * Con un enlace, Laravel descarga la imagen y la guarda en local, igual que
+     * un archivo subido. Así no depende de que la otra web siga funcionando
+     * ni de que permita enlazar sus imágenes.
+     */
     public function store(Request $request): RedirectResponse
     {
         $datos = $request->validate([
             'tipo' => ['required', 'in:'.Escudo::EQUIPO.','.Escudo::COMPETICION],
             'nombre' => ['required', 'string', 'max:120'],
-            'archivo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'archivo' => ['required_without:url', 'nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:2048'],
+            'url' => ['required_without:archivo', 'nullable', 'url:http,https', 'max:1000'],
         ], [
             'archivo.mimes' => 'El escudo tiene que ser PNG, JPG, WebP o SVG.',
             'archivo.max' => 'El escudo no puede pasar de 2 MB.',
+            'url.url' => 'Pega un enlace que empiece por http:// o https://.',
+            'archivo.required_without' => 'Elige un archivo o pega un enlace.',
+            'url.required_without' => 'Elige un archivo o pega un enlace.',
         ]);
 
         $slug = Escudo::slugDe($datos['nombre']);
+        $carpeta = "escudos/{$datos['tipo']}";
+        $base = "{$slug}-".now()->format('YmdHis');
+
+        if ($request->hasFile('archivo')) {
+            $extension = strtolower($request->file('archivo')->getClientOriginalExtension());
+            $ruta = $request->file('archivo')->storeAs($carpeta, "{$base}.{$extension}", 'public');
+        } else {
+            try {
+                [$contenido, $extension] = DescargaImagen::desde($datos['url']);
+            } catch (RuntimeException $e) {
+                return back()->withErrors(['url' => $e->getMessage()]);
+            }
+            $ruta = "{$carpeta}/{$base}.{$extension}";
+            Storage::disk('public')->put($ruta, $contenido);
+        }
+
         $anterior = Escudo::where('tipo', $datos['tipo'])->where('slug', $slug)->first();
-
-        $extension = strtolower($request->file('archivo')->getClientOriginalExtension());
-        $ruta = $request->file('archivo')->storeAs(
-            "escudos/{$datos['tipo']}",
-            "{$slug}-".now()->format('YmdHis').".{$extension}",
-            'public',
-        );
-
         if ($anterior?->ruta && $anterior->ruta !== $ruta) {
             Storage::disk('public')->delete($anterior->ruta);
         }

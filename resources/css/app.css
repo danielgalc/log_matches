@@ -5,24 +5,24 @@
   escudos y un marcador oscuro en el centro; ese marcador es lo único llamativo
   de la página y todo lo demás se queda tranquilo.
 
-  Colores: tiza #F2F4F1, tinta de césped de noche #15241B, cobalto #2346D6
-  (solo para «en el estadio» y acciones) y rojo #C2412D solo para derrotas
-  y errores. Letras: Big Shoulders Display (rótulos y marcadores) y Funnel Sans.
-  El modo oscuro sigue al sistema con light-dark().
+  Colores: fondo blanco crema #F7F3EA, tinta de césped de noche #15241B,
+  cobalto #2346D6 (solo para «en el estadio» y acciones) y rojo #C2412D solo
+  para derrotas y errores. Letras: Big Shoulders Display (rótulos y marcadores)
+  y Funnel Sans. Siempre en claro, aunque el sistema esté en modo oscuro.
 */
 
 :root {
-    color-scheme: light dark;
-    --fondo: light-dark(#f2f4f1, #0e1511);
-    --superficie: light-dark(#ffffff, #16201a);
-    --superficie-2: light-dark(#e8ece7, #1e2a22);
-    --tinta: light-dark(#15241b, #e9efe9);
-    --tenue: light-dark(#5d6b62, #9aa89e);
-    --linea: light-dark(#d8ded7, #2a362e);
-    --acento: light-dark(#2346d6, #8aa2ff);
-    --derrota: light-dark(#c2412d, #ff8a73);
-    --panel: light-dark(#15241b, #050806);
-    --panel-tinta: #f2f4f1;
+    color-scheme: light;
+    --fondo: #f7f3ea;
+    --superficie: #fffdf8;
+    --superficie-2: #efe9dc;
+    --tinta: #15241b;
+    --tenue: #5f6a5f;
+    --linea: #e2dbcb;
+    --acento: #2346d6;
+    --derrota: #c2412d;
+    --panel: #15241b;
+    --panel-tinta: #f7f3ea;
     --radio: 6px;
     --radio-2: 12px;
     --rotulo: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
@@ -263,7 +263,7 @@ select {
 }
 
 .aviso-error {
-    background: light-dark(#fbe9e5, #3a1a14);
+    background: #fbe9e5;
 }
 
 .aviso-fila {
@@ -707,14 +707,18 @@ select {
 
 .escudo {
     flex: none;
-    display: inline-grid;
-    place-items: center;
-    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
+/* max-width/max-height en vez de width/height al 100 %: la imagen se encoge
+   hasta caber entera, sin recortarse por los bordes. */
 .escudo img {
-    width: 100%;
-    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
 }
 
@@ -729,13 +733,13 @@ select {
 }
 
 .insignia-fondo {
-    fill: light-dark(hsl(var(--h) 45% 94%), hsl(var(--h) 30% 18%));
-    stroke: light-dark(hsl(var(--h) 40% 40%), hsl(var(--h) 40% 55%));
+    fill: hsl(var(--h) 45% 94%);
+    stroke: hsl(var(--h) 40% 40%);
     stroke-width: 1.5;
 }
 
 .insignia-txt {
-    fill: light-dark(hsl(var(--h) 50% 26%), hsl(var(--h) 60% 82%));
+    fill: hsl(var(--h) 50% 26%);
 }
 
 /* ---------- Marcador ---------- */
@@ -1141,10 +1145,54 @@ select {
 }
 
 .fila-escudo {
+    padding: 10px 14px;
+}
+
+.fila-escudo-principal {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 10px 14px;
+}
+
+.fila-escudo-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.form-enlace {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin: 12px 0 4px 54px;
+}
+
+.form-enlace .campo {
+    flex: 1 1 320px;
+}
+
+.form-enlace .error {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .fila-escudo-principal {
+        flex-wrap: wrap;
+    }
+
+    .fila-escudo-acciones {
+        width: 100%;
+        justify-content: flex-start;
+        padding-left: 54px;
+    }
+
+    .form-enlace {
+        margin-left: 0;
+    }
 }
 
 .fila-escudo + .fila-escudo {

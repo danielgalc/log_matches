@@ -7,22 +7,25 @@ import { plural } from '../../lib/formato';
 const HOJA_ESCUDOS = 'https://docs.google.com/spreadsheets/d/1syc91MUW1sihhmO2XpK5tYOBxXSjqN3xpq54SFkZtLg/edit#gid=777000001';
 
 /**
- * Subida de escudos. Props de EscudoController@index.
+ * Escudos de equipos y competiciones. Props de EscudoController@index.
  *
- * Al elegir un archivo lo mandamos con router.post: como lleva un File,
- * Inertia lo envía como multipart/form-data sin que tengamos que hacer nada.
+ * Cada fila permite subir un archivo o pegar un enlace. Las dos cosas van al
+ * mismo POST /escudos: con un File, Inertia lo envía como multipart/form-data;
+ * con un enlace, Laravel descarga la imagen y la guarda igual que un archivo.
  */
 export default function Index({ equipos, competiciones }) {
     const { errors } = usePage().props;
     const [filtro, setFiltro] = useState('');
-    const [subiendo, setSubiendo] = useState(null);
+    const [ocupado, setOcupado] = useState(null);
+    // Fila en la que se ha pulsado «Pegar enlace» (solo una abierta a la vez).
+    const [conEnlace, setConEnlace] = useState(null);
 
-    const subir = (tipo, nombre, archivo) => {
-        if (!archivo) return;
-        router.post('/escudos', { tipo, nombre, archivo }, {
+    const guardar = (tipo, nombre, datos) => {
+        router.post('/escudos', { tipo, nombre, ...datos }, {
             preserveScroll: true,
-            onStart: () => setSubiendo(`${tipo}:${nombre}`),
-            onFinish: () => setSubiendo(null),
+            onStart: () => setOcupado(`${tipo}:${nombre}`),
+            onSuccess: () => setConEnlace(null),
+            onFinish: () => setOcupado(null),
         });
     };
 
@@ -31,17 +34,35 @@ export default function Index({ equipos, competiciones }) {
     const visibles = equipos.filter((e) => e.nombre.toLowerCase().includes(filtro.trim().toLowerCase()));
     const sinEscudo = equipos.filter((e) => !e.escudo).length;
 
+    const fila = (tipo, elemento, vista) => {
+        const clave = `${tipo}:${elemento.nombre}`;
+        return (
+            <FilaEscudo
+                key={clave}
+                tipo={tipo}
+                elemento={elemento}
+                vista={vista}
+                ocupado={ocupado === clave}
+                abierta={conEnlace === clave}
+                error={conEnlace === clave ? errors?.url : null}
+                onAbrir={() => setConEnlace(conEnlace === clave ? null : clave)}
+                onGuardar={guardar}
+                onQuitar={quitar}
+            />
+        );
+    };
+
     return (
         <>
             <Head title="Escudos" />
             <div className="envoltorio escudos">
                 <h1>Escudos</h1>
                 <p className="escudos-intro">
-                    Hay dos formas de poner un escudo. La más cómoda es pegar el enlace de la imagen en la pestaña{' '}
+                    Para cada equipo puedes subir el archivo o pegar el enlace de la imagen; con un enlace, la web descarga la imagen y la guarda en tu ordenador. También puedes apuntar los enlaces en la pestaña{' '}
                     <a href={HOJA_ESCUDOS} target="_blank" rel="noreferrer">
                         Escudos
                     </a>{' '}
-                    de tu hoja y pulsar «Actualizar desde la hoja». La otra es subir aquí el archivo (PNG, SVG, JPG o WebP, hasta 2 MB); si un equipo tiene las dos, manda el archivo. Sin ninguna, se muestra un escudo provisional con sus iniciales.
+                    de tu hoja. Si un equipo tiene las dos cosas, manda lo guardado aquí. Sin ninguna, se muestra un escudo provisional con sus iniciales.
                 </p>
                 {errors?.archivo && (
                     <p className="error" role="alert">
@@ -52,17 +73,7 @@ export default function Index({ equipos, competiciones }) {
                 <section aria-labelledby="titulo-competiciones">
                     <h2 id="titulo-competiciones">Competiciones</h2>
                     <ul className="tabla-escudos">
-                        {competiciones.map((c) => (
-                            <FilaEscudo
-                                key={c.nombre}
-                                tipo="competicion"
-                                elemento={c}
-                                vista={<InsigniaCompeticion nombre={c.nombre} abreviatura={c.abreviatura} url={c.escudo} tam={40} />}
-                                ocupado={subiendo === `competicion:${c.nombre}`}
-                                onSubir={subir}
-                                onQuitar={quitar}
-                            />
-                        ))}
+                        {competiciones.map((c) => fila('competicion', c, <InsigniaCompeticion nombre={c.nombre} abreviatura={c.abreviatura} url={c.escudo} tam={40} />))}
                     </ul>
                 </section>
 
@@ -75,19 +86,7 @@ export default function Index({ equipos, competiciones }) {
                         Buscar equipo
                         <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} autoComplete="off" />
                     </label>
-                    <ul className="tabla-escudos">
-                        {visibles.map((e) => (
-                            <FilaEscudo
-                                key={e.nombre}
-                                tipo="equipo"
-                                elemento={e}
-                                vista={<Escudo nombre={e.nombre} url={e.escudo} tam={40} />}
-                                ocupado={subiendo === `equipo:${e.nombre}`}
-                                onSubir={subir}
-                                onQuitar={quitar}
-                            />
-                        ))}
-                    </ul>
+                    <ul className="tabla-escudos">{visibles.map((e) => fila('equipo', e, <Escudo nombre={e.nombre} url={e.escudo} tam={40} />))}</ul>
                     {visibles.length === 0 && <p className="tenue">Ningún equipo se llama así.</p>}
                 </section>
             </div>
@@ -95,37 +94,74 @@ export default function Index({ equipos, competiciones }) {
     );
 }
 
-function FilaEscudo({ tipo, elemento, vista, ocupado, onSubir, onQuitar }) {
-    const id = `archivo-${tipo}-${elemento.nombre.replace(/\W+/g, '-')}`;
+function FilaEscudo({ tipo, elemento, vista, ocupado, abierta, error, onAbrir, onGuardar, onQuitar }) {
+    const id = `escudo-${tipo}-${elemento.nombre.replace(/\W+/g, '-')}`;
+    const [enlace, setEnlace] = useState('');
+
+    const enviarEnlace = (e) => {
+        e.preventDefault();
+        if (enlace.trim()) onGuardar(tipo, elemento.nombre, { url: enlace.trim() });
+    };
 
     return (
         <li className="fila-escudo">
-            {vista}
-            <span className="fila-escudo-nombre">
-                {elemento.nombre}
-                <small>
-                    {plural(elemento.veces, 'partido', 'partidos')}
-                    {elemento.origen === 'hoja' && ', escudo enlazado desde la hoja'}
-                    {elemento.origen === 'subido' && ', archivo subido'}
-                </small>
-            </span>
-            <input
-                id={id}
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp,.svg"
-                className="oculto"
-                onChange={(ev) => {
-                    onSubir(tipo, elemento.nombre, ev.target.files?.[0]);
-                    ev.target.value = '';
-                }}
-            />
-            <label htmlFor={id} className="boton boton-borde boton-peque">
-                {ocupado ? 'Subiendo…' : elemento.origen === 'subido' ? 'Cambiar archivo' : 'Subir archivo'}
-            </label>
-            {elemento.origen === 'subido' && (
-                <button type="button" className="enlace enlace-peligro" onClick={() => onQuitar(elemento.escudoId)}>
-                    Quitar archivo
-                </button>
+            <div className="fila-escudo-principal">
+                {vista}
+                <span className="fila-escudo-nombre">
+                    {elemento.nombre}
+                    <small>
+                        {plural(elemento.veces, 'partido', 'partidos')}
+                        {elemento.origen === 'hoja' && ', enlace de la hoja'}
+                        {elemento.origen === 'subido' && ', guardado en local'}
+                    </small>
+                </span>
+                <span className="fila-escudo-acciones">
+                    {ocupado ? (
+                        <span className="tenue">Guardando…</span>
+                    ) : (
+                        <>
+                            <input
+                                id={`${id}-archivo`}
+                                type="file"
+                                accept=".png,.jpg,.jpeg,.webp,.svg"
+                                className="oculto"
+                                onChange={(ev) => {
+                                    const archivo = ev.target.files?.[0];
+                                    if (archivo) onGuardar(tipo, elemento.nombre, { archivo });
+                                    ev.target.value = '';
+                                }}
+                            />
+                            <label htmlFor={`${id}-archivo`} className="boton boton-borde boton-peque">
+                                Subir archivo
+                            </label>
+                            <button type="button" className="boton boton-borde boton-peque" aria-expanded={abierta} aria-controls={`${id}-enlace`} onClick={onAbrir}>
+                                Pegar enlace
+                            </button>
+                            {elemento.origen === 'subido' && (
+                                <button type="button" className="enlace enlace-peligro" onClick={() => onQuitar(elemento.escudoId)}>
+                                    Quitar
+                                </button>
+                            )}
+                        </>
+                    )}
+                </span>
+            </div>
+
+            {abierta && (
+                <form id={`${id}-enlace`} className="form-enlace" onSubmit={enviarEnlace}>
+                    <label className="campo">
+                        Enlace de la imagen
+                        <input type="url" value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="https://…/escudo.png" autoFocus required />
+                    </label>
+                    <button type="submit" className="boton boton-peque" disabled={ocupado}>
+                        Guardar escudo
+                    </button>
+                    {error && (
+                        <p className="error" role="alert">
+                            {error}
+                        </p>
+                    )}
+                </form>
             )}
         </li>
     );

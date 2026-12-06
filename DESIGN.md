@@ -19,12 +19,12 @@ Webs de resultados: FotMob, Sofascore y Flashscore. De ellas viene:
 
 | Nombre | Claro | Uso |
 |---|---|---|
-| Tiza | `#F2F4F1` | Fondo |
+| Blanco crema | `#F7F3EA` | Fondo |
 | Tinta | `#15241B` | Texto, panel del marcador, estados activos |
 | Cobalto | `#2346D6` | «En el estadio» y acciones |
 | Rojo | `#C2412D` | Solo derrotas y errores |
 
-Big Shoulders Display (estrecha, de rótulo deportivo) para títulos y marcadores, Funnel Sans para el texto. Las dos van dentro del proyecto con @fontsource. El modo oscuro sigue al sistema con `light-dark()`.
+Big Shoulders Display (estrecha, de rótulo deportivo) para títulos y marcadores, Funnel Sans para el texto. Las dos van dentro del proyecto con @fontsource. La web va siempre en claro, sobre fondo blanco crema.
 
 ## Lo que se ha evitado (señales de web hecha por IA)
 
