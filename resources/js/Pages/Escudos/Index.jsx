@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Escudo from '../../Components/Escudo';
 import InsigniaCompeticion from '../../Components/InsigniaCompeticion';
 import { plural } from '../../lib/formato';
@@ -32,8 +32,6 @@ export default function Index({ equipos, competiciones, filtroCompeticiones = []
         });
     };
 
-    const quitar = (id) => router.delete(`/escudos/${id}`, { preserveScroll: true });
-
     // Los filtros se aplican aquí, en el navegador: la lista completa ya ha llegado en las props.
     const texto = filtro.trim().toLowerCase();
     const visibles = equipos.filter(
@@ -57,7 +55,6 @@ export default function Index({ equipos, competiciones, filtroCompeticiones = []
                 error={conEnlace === clave ? errors?.url : null}
                 onAbrir={() => setConEnlace(conEnlace === clave ? null : clave)}
                 onGuardar={guardar}
-                onQuitar={quitar}
             />
         );
     };
@@ -125,9 +122,12 @@ export default function Index({ equipos, competiciones, filtroCompeticiones = []
     );
 }
 
-function FilaEscudo({ tipo, elemento, vista, ocupado, abierta, error, onAbrir, onGuardar, onQuitar }) {
+function FilaEscudo({ tipo, elemento, vista, ocupado, abierta, error, onAbrir, onGuardar }) {
     const id = `escudo-${tipo}-${elemento.nombre.replace(/\W+/g, '-')}`;
-    const [enlace, setEnlace] = useState('');
+    // Si ya tiene un enlace (pegado aquí o de la hoja), aparece en el campo.
+    const [enlace, setEnlace] = useState(elemento.enlace ?? '');
+    // Cuando el servidor devuelve un enlace nuevo (al guardar o sincronizar), lo reflejamos.
+    useEffect(() => setEnlace(elemento.enlace ?? ''), [elemento.enlace]);
 
     const enviarEnlace = (e) => {
         e.preventDefault();
@@ -169,11 +169,6 @@ function FilaEscudo({ tipo, elemento, vista, ocupado, abierta, error, onAbrir, o
                             <button type="button" className="boton boton-borde boton-peque" aria-expanded={abierta} aria-controls={`${id}-enlace`} onClick={onAbrir}>
                                 Pegar enlace
                             </button>
-                            {elemento.origen === 'subido' && (
-                                <button type="button" className="enlace enlace-peligro" onClick={() => onQuitar(elemento.escudoId)}>
-                                    Quitar
-                                </button>
-                            )}
                         </>
                     )}
                 </span>

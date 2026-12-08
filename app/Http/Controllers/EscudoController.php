@@ -48,6 +48,8 @@ class EscudoController extends Controller
                     'escudo' => $e?->url(),
                     'origen' => $e?->origen(),
                     'escudoId' => $e?->id,
+                    // Enlace que se muestra en «Pegar enlace»: el que pegaste aquí o, si no, el de la hoja.
+                    'enlace' => $e?->url_origen ?? $e?->url_externa,
                 ];
             })
             ->sortBy(fn ($e) => Str::ascii(mb_strtolower($e['nombre'])))
@@ -71,6 +73,7 @@ class EscudoController extends Controller
                     'escudo' => $e?->url(),
                     'origen' => $e?->origen(),
                     'escudoId' => $e?->id,
+                    'enlace' => $e?->url_origen ?? $e?->url_externa,
                 ];
             })
             ->sortBy(fn ($c) => Str::ascii(mb_strtolower($c['nombre'])))
@@ -131,7 +134,8 @@ class EscudoController extends Controller
 
         Escudo::updateOrCreate(
             ['tipo' => $datos['tipo'], 'slug' => $slug],
-            ['nombre' => $datos['nombre'], 'ruta' => $ruta],
+            // Con archivo no hay enlace que recordar; con enlace, lo guardamos para mostrarlo.
+            ['nombre' => $datos['nombre'], 'ruta' => $ruta, 'url_origen' => $request->hasFile('archivo') ? null : $datos['url']],
         );
 
         return back()->with('ok', "Escudo de {$datos['nombre']} guardado.");
