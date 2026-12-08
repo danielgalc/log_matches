@@ -1130,9 +1130,35 @@ select {
     gap: 12px;
 }
 
-.escudos-buscar {
-    max-width: 320px;
-    margin-bottom: 10px;
+.escudos-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+    margin-bottom: 12px;
+}
+
+.escudos-filtros .campo {
+    flex: 1 1 240px;
+}
+
+.casilla {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.casilla input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--tinta);
+}
+
+.fila-escudo-comps {
+    display: block;
 }
 
 .tabla-escudos {

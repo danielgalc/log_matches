@@ -13,9 +13,12 @@ const HOJA_ESCUDOS = 'https://docs.google.com/spreadsheets/d/1syc91MUW1sihhmO2Xp
  * mismo POST /escudos: con un File, Inertia lo envía como multipart/form-data;
  * con un enlace, Laravel descarga la imagen y la guarda igual que un archivo.
  */
-export default function Index({ equipos, competiciones }) {
+export default function Index({ equipos, competiciones, filtroCompeticiones = [] }) {
     const { errors } = usePage().props;
     const [filtro, setFiltro] = useState('');
+    // '' = todos, '__log' = solo los que salen en el log, o el nombre de una competición.
+    const [competicion, setCompeticion] = useState('');
+    const [soloSinEscudo, setSoloSinEscudo] = useState(false);
     const [ocupado, setOcupado] = useState(null);
     // Fila en la que se ha pulsado «Pegar enlace» (solo una abierta a la vez).
     const [conEnlace, setConEnlace] = useState(null);
@@ -31,8 +34,15 @@ export default function Index({ equipos, competiciones }) {
 
     const quitar = (id) => router.delete(`/escudos/${id}`, { preserveScroll: true });
 
-    const visibles = equipos.filter((e) => e.nombre.toLowerCase().includes(filtro.trim().toLowerCase()));
-    const sinEscudo = equipos.filter((e) => !e.escudo).length;
+    // Los filtros se aplican aquí, en el navegador: la lista completa ya ha llegado en las props.
+    const texto = filtro.trim().toLowerCase();
+    const visibles = equipos.filter(
+        (e) =>
+            e.nombre.toLowerCase().includes(texto) &&
+            (competicion === '' || (competicion === '__log' ? e.veces > 0 : e.competiciones.includes(competicion))) &&
+            (!soloSinEscudo || !e.escudo),
+    );
+    const sinEscudo = visibles.filter((e) => !e.escudo).length;
 
     const fila = (tipo, elemento, vista) => {
         const clave = `${tipo}:${elemento.nombre}`;
@@ -80,14 +90,35 @@ export default function Index({ equipos, competiciones }) {
                 <section aria-labelledby="titulo-equipos">
                     <div className="escudos-cabecera">
                         <h2 id="titulo-equipos">Equipos</h2>
-                        <span className="tenue">{sinEscudo ? `${plural(sinEscudo, 'equipo', 'equipos')} sin escudo` : 'Todos tienen escudo'}</span>
+                        <span className="tenue">
+                            {plural(visibles.length, 'equipo', 'equipos')}
+                            {visibles.length > 0 && (sinEscudo ? `, ${sinEscudo} sin escudo` : ', todos con escudo')}
+                        </span>
                     </div>
-                    <label className="campo escudos-buscar">
-                        Buscar equipo
-                        <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} autoComplete="off" />
-                    </label>
+                    <div className="escudos-filtros">
+                        <label className="campo">
+                            Buscar equipo
+                            <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} autoComplete="off" />
+                        </label>
+                        <label className="campo">
+                            Competición
+                            <select value={competicion} onChange={(e) => setCompeticion(e.target.value)}>
+                                <option value="">Todos los equipos</option>
+                                <option value="__log">Solo los que salen en tu log</option>
+                                {filtroCompeticiones.map((c) => (
+                                    <option key={c} value={c}>
+                                        {c}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="casilla">
+                            <input type="checkbox" checked={soloSinEscudo} onChange={(e) => setSoloSinEscudo(e.target.checked)} />
+                            Solo los que no tienen escudo
+                        </label>
+                    </div>
                     <ul className="tabla-escudos">{visibles.map((e) => fila('equipo', e, <Escudo nombre={e.nombre} url={e.escudo} tam={40} />))}</ul>
-                    {visibles.length === 0 && <p className="tenue">Ningún equipo se llama así.</p>}
+                    {visibles.length === 0 && <p className="tenue">Ningún equipo cumple estos filtros.</p>}
                 </section>
             </div>
         </>
@@ -110,9 +141,10 @@ function FilaEscudo({ tipo, elemento, vista, ocupado, abierta, error, onAbrir, o
                 <span className="fila-escudo-nombre">
                     {elemento.nombre}
                     <small>
-                        {plural(elemento.veces, 'partido', 'partidos')}
+                        {elemento.veces > 0 ? plural(elemento.veces, 'partido', 'partidos') : 'Sin partidos en tu log'}
                         {elemento.origen === 'hoja' && ', enlace de la hoja'}
                         {elemento.origen === 'subido' && ', guardado en local'}
+                        {elemento.competiciones?.length > 0 && <span className="fila-escudo-comps">{elemento.competiciones.join(', ')}</span>}
                     </small>
                 </span>
                 <span className="fila-escudo-acciones">

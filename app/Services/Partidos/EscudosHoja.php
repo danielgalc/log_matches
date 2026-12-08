@@ -14,10 +14,13 @@ use App\Models\Escudo;
 final class EscudosHoja
 {
     /**
-     * Convierte las filas en [tipo, nombre, url], descartando las incompletas.
+     * Convierte las filas (Tipo | Nombre | URL | Vista | Notas | Competiciones).
+     *
+     * Se guardan también los equipos sin enlace: así aparecen en la página
+     * Escudos y puedes ponerles uno desde la web.
      *
      * @param  array<int, array<int, mixed>>  $filas  incluida la cabecera
-     * @return array<int, array{tipo: string, nombre: string, url: string}>
+     * @return array<int, array{tipo: string, nombre: string, url: ?string, competiciones: ?string}>
      */
     public static function leer(array $filas): array
     {
@@ -31,9 +34,15 @@ final class EscudosHoja
             };
             $nombre = trim((string) ($fila[1] ?? ''));
             $url = trim((string) ($fila[2] ?? ''));
+            $competiciones = trim((string) ($fila[5] ?? ''));
 
-            if ($tipo && $nombre !== '' && preg_match('#^https?://\S+$#i', $url)) {
-                $escudos[] = ['tipo' => $tipo, 'nombre' => $nombre, 'url' => $url];
+            if ($tipo && $nombre !== '') {
+                $escudos[] = [
+                    'tipo' => $tipo,
+                    'nombre' => $nombre,
+                    'url' => preg_match('#^https?://\S+$#i', $url) ? $url : null,
+                    'competiciones' => $competiciones !== '' ? mb_substr($competiciones, 0, 500) : null,
+                ];
             }
         }
 
@@ -41,7 +50,7 @@ final class EscudosHoja
     }
 
     /**
-     * @param  array<int, array{tipo: string, nombre: string, url: string}>  $escudos
+     * @param  array<int, array{tipo: string, nombre: string, url: ?string, competiciones: ?string}>  $escudos
      * @return int escudos con enlace después de guardar
      */
     public static function guardar(array $escudos): int
@@ -50,19 +59,22 @@ final class EscudosHoja
 
         foreach ($escudos as $e) {
             $slug = Escudo::slugDe($e['nombre']);
-            $vistos[] = "{$e['tipo']}:{$slug}";
+            $vistos["{$e['tipo']}:{$slug}"] = true;
 
             Escudo::updateOrCreate(
                 ['tipo' => $e['tipo'], 'slug' => $slug],
-                ['nombre' => $e['nombre'], 'url_externa' => $e['url']],
+                ['nombre' => $e['nombre'], 'url_externa' => $e['url'], 'competiciones' => $e['competiciones']],
             );
         }
 
-        // Si borras un enlace de la hoja, se quita también aquí.
-        Escudo::whereNotNull('url_externa')->get()
-            ->reject(fn (Escudo $e) => in_array("{$e->tipo}:{$e->slug}", $vistos, true))
-            ->each(fn (Escudo $e) => $e->ruta ? $e->update(['url_externa' => null]) : $e->delete());
+        // Lo que ya no está en la hoja se quita. Si tenía un archivo subido
+        // desde la web, se conserva el archivo y se borra solo lo de la hoja.
+        Escudo::all()
+            ->reject(fn (Escudo $e) => isset($vistos["{$e->tipo}:{$e->slug}"]))
+            ->each(fn (Escudo $e) => $e->ruta
+                ? $e->update(['url_externa' => null, 'competiciones' => null])
+                : $e->delete());
 
-        return count($vistos);
+        return count(array_filter($escudos, fn ($e) => $e['url'] !== null));
     }
 }

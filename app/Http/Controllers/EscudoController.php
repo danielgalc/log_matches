@@ -9,6 +9,7 @@ use App\Support\PartidoVista;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -16,44 +17,71 @@ use RuntimeException;
 class EscudoController extends Controller
 {
     /**
-     * Todos los equipos y competiciones que aparecen en el log, con su escudo si ya lo tiene.
+     * Equipos y competiciones del log y de la pestaña Escudos de la hoja,
+     * con su escudo si ya lo tienen.
      */
     public function index(): Response
     {
-        // "tipo:slug" => Escudo, para saber qué equipos y competiciones ya tienen el suyo.
+        // "tipo:slug" => Escudo
         $escudos = Escudo::all()->keyBy(fn (Escudo $e) => "{$e->tipo}:{$e->slug}");
         $de = fn (string $tipo, string $nombre) => $escudos->get($tipo.':'.Escudo::slugDe($nombre));
 
-        $equipos = Partido::query()->get(['local', 'visitante'])
+        // Cuántas veces aparece cada equipo en el log.
+        $veces = Partido::query()->get(['local', 'visitante'])
             ->flatMap(fn ($p) => [$p->local, $p->visitante])
-            ->countBy()
-            ->sortKeys()
-            ->map(fn ($veces, $nombre) => [
-                'nombre' => $nombre,
-                'veces' => $veces,
-                'escudo' => $de(Escudo::EQUIPO, $nombre)?->url(),
-                'origen' => $de(Escudo::EQUIPO, $nombre)?->origen(),
-                'escudoId' => $de(Escudo::EQUIPO, $nombre)?->id,
-            ])
+            ->countBy();
+        $vecesPorSlug = $veces->groupBy(fn ($v, $n) => Escudo::slugDe($n), preserveKeys: true)->map->sum();
+
+        // Nombres del log + nombres de la pestaña Escudos (sin repetir el mismo equipo).
+        $nombres = $veces->keys()
+            ->merge($escudos->where('tipo', Escudo::EQUIPO)->pluck('nombre'))
+            ->unique(fn ($n) => Escudo::slugDe($n));
+
+        $equipos = $nombres
+            ->map(function (string $nombre) use ($de, $vecesPorSlug) {
+                $e = $de(Escudo::EQUIPO, $nombre);
+
+                return [
+                    'nombre' => $nombre,
+                    'veces' => (int) $vecesPorSlug->get(Escudo::slugDe($nombre), 0),
+                    'competiciones' => $e?->competiciones ? array_map('trim', explode(';', $e->competiciones)) : [],
+                    'escudo' => $e?->url(),
+                    'origen' => $e?->origen(),
+                    'escudoId' => $e?->id,
+                ];
+            })
+            ->sortBy(fn ($e) => Str::ascii(mb_strtolower($e['nombre'])))
             ->values();
 
-        $competiciones = Partido::query()
+        $vecesComp = Partido::query()
             ->selectRaw('competicion as nombre, count(*) as veces')
             ->groupBy('competicion')
-            ->orderBy('competicion')
-            ->get()
-            ->map(fn ($c) => [
-                'nombre' => $c->nombre,
-                'veces' => (int) $c->veces,
-                'abreviatura' => PartidoVista::abreviatura($c->nombre),
-                'escudo' => $de(Escudo::COMPETICION, $c->nombre)?->url(),
-                'origen' => $de(Escudo::COMPETICION, $c->nombre)?->origen(),
-                'escudoId' => $de(Escudo::COMPETICION, $c->nombre)?->id,
-            ]);
+            ->pluck('veces', 'nombre');
+
+        $competiciones = $vecesComp->keys()
+            ->merge($escudos->where('tipo', Escudo::COMPETICION)->pluck('nombre'))
+            ->unique(fn ($n) => Escudo::slugDe($n))
+            ->map(function (string $nombre) use ($de, $vecesComp) {
+                $e = $de(Escudo::COMPETICION, $nombre);
+
+                return [
+                    'nombre' => $nombre,
+                    'veces' => (int) $vecesComp->get($nombre, 0),
+                    'abreviatura' => PartidoVista::abreviatura($nombre),
+                    'escudo' => $e?->url(),
+                    'origen' => $e?->origen(),
+                    'escudoId' => $e?->id,
+                ];
+            })
+            ->sortBy(fn ($c) => Str::ascii(mb_strtolower($c['nombre'])))
+            ->values();
 
         return Inertia::render('Escudos/Index', [
             'equipos' => $equipos,
             'competiciones' => $competiciones,
+            // Opciones del filtro: todas las competiciones que aparecen en la columna F.
+            'filtroCompeticiones' => $equipos->pluck('competiciones')->flatten()->unique()
+                ->sortBy(fn ($c) => Str::ascii(mb_strtolower($c)))->values(),
         ]);
     }
 

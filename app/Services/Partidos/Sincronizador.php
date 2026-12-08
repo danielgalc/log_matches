@@ -36,7 +36,7 @@ class Sincronizador
             // La pestaña de escudos es opcional: si no existe, se sigue sin ella.
             try {
                 $hojaEscudos = config('services.google_sheets.hoja_escudos');
-                $enlaces = EscudosHoja::guardar(EscudosHoja::leer($cliente->valores("{$hojaEscudos}!A1:C1000")));
+                $enlaces = EscudosHoja::guardar(EscudosHoja::leer($cliente->valores("{$hojaEscudos}!A1:F2000")));
                 $sincronizacion->update(['mensaje' => "{$enlaces} escudos enlazados desde la hoja."]);
             } catch (Throwable $e) {
                 $sincronizacion->update(['mensaje' => 'No se ha podido leer la pestaña de escudos: '.$e->getMessage()]);
