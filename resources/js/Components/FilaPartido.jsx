@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { comoLoVi, subtitulo } from '../lib/formato';
+import { comoLoVi, diaMes, subtitulo } from '../lib/formato';
 import Escudo from './Escudo';
 import { IconoComo, IconoFlecha } from './Iconos';
 import InsigniaCompeticion from './InsigniaCompeticion';
@@ -36,7 +36,11 @@ export default function FilaPartido({ partido: p }) {
 
             <span className={`como como-${como.tipo}`}>
                 <IconoComo tipo={como.tipo} />
-                {como.texto}
+                <span>
+                    {como.texto}
+                    {/* Si lo viste otro día (diferido), indicamos cuándo se jugó. */}
+                    {p.fechaVisto && p.fecha && p.fechaVisto !== p.fecha && <small className="como-fecha">Jugado el {diaMes(p.fecha)}</small>}
+                </span>
             </span>
 
             <IconoFlecha className="fila-flecha" />

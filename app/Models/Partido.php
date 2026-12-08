@@ -38,7 +38,7 @@ class Partido extends Model
             ->when($f['donde'] ?? null, fn (Builder $q, string $donde) => $q->where('donde', $donde))
             ->when($f['mes'] ?? null, function (Builder $q, string $mes) {
                 [$anio, $m] = explode('-', $mes);
-                $q->whereYear('fecha_partido', (int) $anio)->whereMonth('fecha_partido', (int) $m);
+                $q->whereYear('fecha_visto', (int) $anio)->whereMonth('fecha_visto', (int) $m);
             });
     }
 

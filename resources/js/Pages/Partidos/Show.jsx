@@ -13,8 +13,8 @@ export default function Show({ partido: p, caraACara, ultimosLocal, ultimosVisit
     const sub = [p.fase !== 'Liga regular' ? p.fase : null, subtitulo(p)].filter(Boolean).join(', ');
 
     const datos = [
-        ['Fecha del partido', diaCompleto(p.fecha)],
-        ['Lo viste', p.fechaVisto && p.fechaVisto !== p.fecha ? diaCompleto(p.fechaVisto) : 'El mismo día'],
+        ['Lo viste', diaCompleto(p.fechaVisto ?? p.fecha)],
+        ['Se jugó', p.fechaVisto && p.fechaVisto !== p.fecha ? diaCompleto(p.fecha) : 'El mismo día'],
         ['Dónde', como.texto],
         ['Estadio', p.estadio],
         ['Categoría', p.categoria],

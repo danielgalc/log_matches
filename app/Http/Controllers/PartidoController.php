@@ -38,6 +38,8 @@ class PartidoController extends Controller
         $direccion = $filtros['orden'] === 'antiguos' ? 'asc' : 'desc';
 
         $partidos = Partido::filtrar($filtros)
+            // El log va por el día en que viste cada partido, no por el día en que se jugó.
+            ->orderBy('fecha_visto', $direccion)
             ->orderBy('fecha_partido', $direccion)
             ->orderBy('fila', $direccion)
             ->paginate(self::POR_PAGINA)
@@ -68,7 +70,7 @@ class PartidoController extends Controller
                     ->orderByDesc('total')
                     ->get(),
                 'meses' => $seccion()
-                    ->pluck('fecha_partido')
+                    ->pluck('fecha_visto')
                     ->map(fn ($f) => substr((string) $f, 0, 7))
                     ->unique()
                     ->sortDesc()

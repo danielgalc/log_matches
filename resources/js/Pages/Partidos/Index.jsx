@@ -55,8 +55,10 @@ export default function Index({ partidos, filtros, opciones, resumen, secciones 
         const grupos = [];
         for (const p of partidos.data) {
             const ultimo = grupos.at(-1);
-            if (ultimo && ultimo.fecha === p.fecha) ultimo.partidos.push(p);
-            else grupos.push({ fecha: p.fecha, partidos: [p] });
+            // Agrupamos por el día en que viste el partido.
+            const dia = p.fechaVisto ?? p.fecha;
+            if (ultimo && ultimo.fecha === dia) ultimo.partidos.push(p);
+            else grupos.push({ fecha: dia, partidos: [p] });
         }
         return grupos;
     }, [partidos.data]);

@@ -22,6 +22,14 @@ export function fechaCorta(iso) {
     return f ? new Intl.DateTimeFormat(zona, { day: 'numeric', month: 'short', year: 'numeric' }).format(f) : '';
 }
 
+export function diaMes(iso) {
+    const f = aFecha(iso);
+    if (!f) return '';
+    const opciones = { day: 'numeric', month: 'short' };
+    if (f.getFullYear() !== anioActual) opciones.year = 'numeric';
+    return new Intl.DateTimeFormat(zona, opciones).format(f);
+}
+
 export function nombreMes(clave) {
     const [a, m] = clave.split('-').map(Number);
     const texto = new Intl.DateTimeFormat(zona, { month: 'long', year: 'numeric' }).format(new Date(a, m - 1, 15));

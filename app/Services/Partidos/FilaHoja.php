@@ -80,6 +80,8 @@ final class FilaHoja
         }
 
         $a['fecha_partido'] ??= $a['fecha_visto'];
+        // El log se ordena por el día en que viste el partido; si falta, se usa el del partido.
+        $a['fecha_visto'] ??= $a['fecha_partido'];
 
         return $a;
     }
