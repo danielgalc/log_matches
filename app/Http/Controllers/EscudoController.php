@@ -7,6 +7,7 @@ use App\Models\Partido;
 use App\Support\DescargaImagen;
 use App\Support\PartidoVista;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,9 +17,12 @@ use RuntimeException;
 
 class EscudoController extends Controller
 {
+    /** Valor de la columna País para las competiciones europeas. */
+    private const EUROPA = 'Europa';
+
     /**
      * Equipos y competiciones del log y de la pestaña Escudos de la hoja,
-     * con su escudo si ya lo tienen.
+     * con su escudo si ya lo tienen, y el árbol de países y ligas del menú.
      */
     public function index(): Response
     {
@@ -26,11 +30,22 @@ class EscudoController extends Controller
         $escudos = Escudo::all()->keyBy(fn (Escudo $e) => "{$e->tipo}:{$e->slug}");
         $de = fn (string $tipo, string $nombre) => $escudos->get($tipo.':'.Escudo::slugDe($nombre));
 
-        // Cuántas veces aparece cada equipo en el log.
-        $veces = Partido::query()->get(['local', 'visitante'])
-            ->flatMap(fn ($p) => [$p->local, $p->visitante])
-            ->countBy();
+        // País y fila de cada competición de la hoja, por su nombre base:
+        // «Segunda Federación (Grupo IV)» cuenta como «Segunda Federación».
+        $compsHoja = $escudos->where('tipo', Escudo::COMPETICION);
+        $paisComp = $compsHoja->mapWithKeys(fn (Escudo $e) => [self::claveBase($e->nombre) => (string) $e->pais]);
+        $ordenComp = $compsHoja->mapWithKeys(fn (Escudo $e) => [self::claveBase($e->nombre) => $e->orden]);
+        // null = la competición no está en la hoja; '' = está, pero sin país (amistosos).
+        $paisDe = fn (string $comp) => $paisComp->get(self::claveBase($comp));
+
+        // Cuántas veces aparece cada equipo en el log y en qué competiciones.
+        $partidos = Partido::query()->get(['local', 'visitante', 'competicion']);
+        $veces = $partidos->flatMap(fn ($p) => [$p->local, $p->visitante])->countBy();
         $vecesPorSlug = $veces->groupBy(fn ($v, $n) => Escudo::slugDe($n), preserveKeys: true)->map->sum();
+        $compsLog = $partidos
+            ->flatMap(fn ($p) => [[$p->local, $p->competicion], [$p->visitante, $p->competicion]])
+            ->groupBy(fn ($par) => Escudo::slugDe($par[0]))
+            ->map(fn ($pares) => $pares->pluck(1)->filter()->unique()->values()->all());
 
         // Nombres del log + nombres de la pestaña Escudos (sin repetir el mismo equipo).
         $nombres = $veces->keys()
@@ -38,13 +53,33 @@ class EscudoController extends Controller
             ->unique(fn ($n) => Escudo::slugDe($n));
 
         $equipos = $nombres
-            ->map(function (string $nombre) use ($de, $vecesPorSlug) {
+            ->map(function (string $nombre) use ($de, $vecesPorSlug, $paisDe, $compsLog) {
                 $e = $de(Escudo::EQUIPO, $nombre);
+                $slug = Escudo::slugDe($nombre);
+                $competiciones = $e?->competiciones ? array_values(array_filter(array_map('trim', explode(';', $e->competiciones)))) : [];
+
+                // Ligas: competiciones de la columna F que no son europeas ni de país vacío.
+                $ligas = array_values(array_filter($competiciones, fn ($c) => ! in_array($paisDe($c), [self::EUROPA, ''], true)));
+                $europeas = array_values(array_filter($competiciones, fn ($c) => $paisDe($c) === self::EUROPA));
+
+                // País: el de la columna G; si está vacía, el de su liga; si no, el de
+                // alguna competición en la que lo hayas visto.
+                $pais = $e?->pais;
+                foreach ([...$ligas, ...($compsLog->get($slug) ?? [])] as $c) {
+                    if ($pais) {
+                        break;
+                    }
+                    $candidato = $paisDe($c);
+                    $pais = $candidato !== self::EUROPA ? ($candidato ?: null) : null;
+                }
 
                 return [
                     'nombre' => $nombre,
-                    'veces' => (int) $vecesPorSlug->get(Escudo::slugDe($nombre), 0),
-                    'competiciones' => $e?->competiciones ? array_map('trim', explode(';', $e->competiciones)) : [],
+                    'veces' => (int) $vecesPorSlug->get($slug, 0),
+                    'competiciones' => $competiciones,
+                    'pais' => $pais,
+                    'ligas' => $ligas,
+                    'europeas' => $europeas,
                     'escudo' => $e?->url(),
                     'origen' => $e?->origen(),
                     'escudoId' => $e?->id,
@@ -52,16 +87,14 @@ class EscudoController extends Controller
                     'enlace' => $e?->url_origen ?? $e?->url_externa,
                 ];
             })
-            ->sortBy(fn ($e) => Str::ascii(mb_strtolower($e['nombre'])))
+            ->sortBy(fn ($e) => self::ordenTexto($e['nombre']))
             ->values();
 
-        $vecesComp = Partido::query()
-            ->selectRaw('competicion as nombre, count(*) as veces')
-            ->groupBy('competicion')
-            ->pluck('veces', 'nombre');
+        $vecesComp = $partidos->countBy('competicion');
 
         $competiciones = $vecesComp->keys()
-            ->merge($escudos->where('tipo', Escudo::COMPETICION)->pluck('nombre'))
+            ->merge($compsHoja->pluck('nombre'))
+            ->filter(fn ($n) => $n !== '')
             ->unique(fn ($n) => Escudo::slugDe($n))
             ->map(function (string $nombre) use ($de, $vecesComp) {
                 $e = $de(Escudo::COMPETICION, $nombre);
@@ -74,18 +107,64 @@ class EscudoController extends Controller
                     'origen' => $e?->origen(),
                     'escudoId' => $e?->id,
                     'enlace' => $e?->url_origen ?? $e?->url_externa,
+                    'orden' => $e?->orden,
                 ];
             })
-            ->sortBy(fn ($c) => Str::ascii(mb_strtolower($c['nombre'])))
+            // Primero en el orden de la hoja; las que solo están en el log, al final.
+            ->sortBy(fn ($c) => [$c['orden'] ?? PHP_INT_MAX, self::ordenTexto($c['nombre'])])
+            ->values();
+
+        // Una liga del menú, con el escudo de su competición base.
+        $liga = function (string $nombre) use ($de, $ordenComp) {
+            $base = self::base($nombre);
+
+            return [
+                'nombre' => $nombre,
+                'competicion' => $base,
+                'abreviatura' => PartidoVista::abreviatura($base),
+                'escudo' => $de(Escudo::COMPETICION, $base)?->url(),
+                'orden' => [$ordenComp->get(self::claveBase($nombre)) ?? PHP_INT_MAX, self::ordenTexto($nombre)],
+            ];
+        };
+        $ordenar = fn ($ligas) => collect($ligas)->unique()->map($liga)->sortBy('orden')->map(fn ($l) => Arr::except($l, 'orden'))->values();
+
+        // España primero; luego por orden alfabético; los equipos sin país, al final.
+        $paises = $equipos->groupBy(fn ($e) => $e['pais'] ?? '')
+            ->map(fn ($grupo, $pais) => [
+                'nombre' => $pais !== '' ? $pais : null,
+                'ligas' => $ordenar($grupo->pluck('ligas')->flatten()),
+                'hayOtros' => $grupo->contains(fn ($e) => $e['ligas'] === []),
+            ])
+            ->sortBy(fn ($p) => match ($p['nombre']) {
+                'España' => '0',
+                null => '2',
+                default => '1'.self::ordenTexto($p['nombre']),
+            })
             ->values();
 
         return Inertia::render('Escudos/Index', [
             'equipos' => $equipos,
             'competiciones' => $competiciones,
-            // Opciones del filtro: todas las competiciones que aparecen en la columna F.
-            'filtroCompeticiones' => $equipos->pluck('competiciones')->flatten()->unique()
-                ->sortBy(fn ($c) => Str::ascii(mb_strtolower($c)))->values(),
+            'paises' => $paises,
+            'europa' => $ordenar($equipos->pluck('europeas')->flatten()),
         ]);
+    }
+
+    /** «Segunda Federación (Grupo IV)» → «Segunda Federación». */
+    private static function base(string $competicion): string
+    {
+        return trim(preg_replace('/\s*\([^)]*\)\s*$/u', '', $competicion)) ?: $competicion;
+    }
+
+    private static function claveBase(string $competicion): string
+    {
+        return Escudo::slugDe(self::base($competicion));
+    }
+
+    /** Para ordenar sin que las tildes manden «Á» al final. */
+    private static function ordenTexto(string $texto): string
+    {
+        return Str::ascii(mb_strtolower($texto));
     }
 
     /**

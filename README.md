@@ -45,7 +45,12 @@ Comandos útiles:
 
 Hay dos formas de ponerlos, y se pueden mezclar:
 
-1. **Enlaces en la hoja (recomendado).** En Log_Partidos hay una pestaña **Escudos** con tres columnas: Tipo (Equipo o Competición), Nombre y URL del escudo. Ya vienen los 44 equipos y las 10 competiciones del log; solo hay que pegar el enlace de cada imagen. La columna Vista enseña el escudo en la propia hoja, así ves al momento si el enlace funciona. Al sincronizar, la web lee esa pestaña.
+1. **Enlaces en la hoja (recomendado).** En Log_Partidos hay una pestaña **Escudos** con estas columnas: Tipo (Equipo o Competición), Nombre, URL del escudo, Vista, Notas, Competiciones y País. La columna Vista enseña el escudo en la propia hoja, así ves al momento si el enlace funciona. Al sincronizar, la web lee esa pestaña.
+
+   La página Escudos agrupa los equipos por país y liga a partir de esa pestaña:
+   - **Competiciones** (columna F) son las del equipo, separadas por `;`. Los grupos van entre paréntesis, «Segunda Federación (Grupo IV)», y cada grupo sale como una liga aparte.
+   - **País** (columna G) se rellena en cada competición. Las europeas llevan `Europa` y salen en su propio apartado del menú. En un equipo solo hace falta si no tiene liga en la hoja (un danés que solo juega la Conference, por ejemplo); si no, toma el país de su liga.
+   - El orden de las ligas en el menú es el de las filas de competición en la hoja: cambia las filas de sitio para cambiarlo.
 2. **Archivo subido** desde la página Escudos de la web (PNG, SVG, JPG o WebP, hasta 2 MB). Se guarda en `storage/app/public/escudos`. Si un equipo tiene archivo y enlace, manda el archivo.
 
 El nombre tiene que coincidir con el del log (no importan mayúsculas ni tildes: «Xerez CD» y «xerez cd» son el mismo). Si un enlace deja de funcionar, la web muestra el escudo provisional con las iniciales en vez de una imagen rota.
